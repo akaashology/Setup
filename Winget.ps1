@@ -35,7 +35,8 @@ param(
     [switch]$Force,
     [switch]$NoElevate,
     [switch]$SkipSourceUpdate,
-    [string]$WorkDir = (Join-Path $env:TEMP 'WingetSetup')
+    [string]$WorkDir = (Join-Path $env:TEMP 'WingetSetup'),
+    [version]$MinVersion = '1.7.0'      # older winget (typical on a fresh Win11) gets updated automatically
 )
 
 # ============================================================================
@@ -325,6 +326,110 @@ function Install-ViaPSGalleryModule {
     }
 }
 
+# ----------------------------------------------------------------------------
+# Health check + repair helpers (the Windows 11 fix: "winget.exe runs" is NOT
+# the same as "winget can actually install"). Typical Win11 failures:
+#   - preinstalled App Installer is old (stale msstore cert / source errors)
+#   - source agreements never accepted -> first non-interactive call fails/hangs
+#   - winget source index corrupt / stale (0x8A15000F)
+#   - App Installer provisioned but not registered for the current profile
+# ----------------------------------------------------------------------------
+function Invoke-Winget {
+    <# Runs winget with a hard timeout (a hidden agreement prompt can otherwise hang forever). #>
+    param([string]$Exe, [string[]]$Arguments, [int]$TimeoutSec = 180)
+    $tmp = Join-Path $env:TEMP ('wg_' + [guid]::NewGuid().ToString('N'))
+    $o = "$tmp.out"; $e = "$tmp.err"
+    $res = [pscustomobject]@{ ExitCode = -1; Output = ''; TimedOut = $false }
+    $msg = ''
+    try {
+        $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -NoNewWindow -PassThru `
+                -RedirectStandardOutput $o -RedirectStandardError $e -ErrorAction Stop
+        $null = $p.Handle    # keeps ExitCode readable
+        if ($p.WaitForExit($TimeoutSec * 1000)) {
+            $p.WaitForExit()
+            $res.ExitCode = $p.ExitCode
+        } else {
+            $res.TimedOut = $true
+            try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }
+        }
+    } catch { $msg = $_.Exception.Message }
+    finally {
+        $txt = ''
+        foreach ($f in @($o, $e)) {
+            if (Test-Path $f) {
+                $c = Get-Content -Path $f -Raw -ErrorAction SilentlyContinue
+                if ($c) { $txt += $c }
+                Remove-Item $f -Force -ErrorAction SilentlyContinue
+            }
+        }
+        $res.Output = ($msg + "`n" + $txt).Trim()
+    }
+    return $res
+}
+
+function Get-WingetVersion {
+    param([string]$Exe)
+    try {
+        $r = Invoke-Winget -Exe $Exe -Arguments @('--version') -TimeoutSec 60
+        if ($r.Output -match 'v?(\d+\.\d+(\.\d+){0,2})') { return [version]$Matches[1] }
+    } catch { }
+    return $null
+}
+
+function Test-WingetHealthy {
+    param([string]$Exe)
+    $ok = { param($h, $why) [pscustomobject]@{ Healthy = $h; Reason = $why } }
+    if (-not (Test-WingetWorks $Exe)) { return (& $ok $false 'winget.exe does not run') }
+
+    $ver = Get-WingetVersion $Exe
+    if ($ver -and $ver -lt $MinVersion) { return (& $ok $false "version $ver is older than required $MinVersion") }
+
+    # Live test against the community source - this is what real installs depend on
+    $r = Invoke-Winget -Exe $Exe -TimeoutSec 150 -Arguments @(
+        'search', '--id', '7zip.7zip', '--exact', '--source', 'winget',
+        '--accept-source-agreements', '--disable-interactivity')
+    if ($r.TimedOut)       { return (& $ok $false 'source query timed out (agreement prompt or network hang)') }
+    if ($r.ExitCode -ne 0) { return (& $ok $false ("source query failed, exit 0x{0:X8}" -f $r.ExitCode)) }
+    return (& $ok $true "version $ver")
+}
+
+function Repair-WingetSources {
+    param([string]$Exe)
+    Write-Log 'Repairing winget sources / cache...' 'WARN'
+    foreach ($d in @("$env:LOCALAPPDATA\Temp\WinGet", "$env:TEMP\WinGet")) {
+        if (Test-Path $d) { Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    $null = Invoke-Winget -Exe $Exe -TimeoutSec 120 -Arguments @('source', 'reset', '--force', '--disable-interactivity')
+    $null = Invoke-Winget -Exe $Exe -TimeoutSec 180 -Arguments @('source', 'update', '--accept-source-agreements', '--disable-interactivity')
+    $h = Test-WingetHealthy -Exe $Exe
+    if (-not $h.Healthy) {
+        # Remove the corrupt source index package; winget recreates it on next update
+        try {
+            Get-AppxPackage -Name 'Microsoft.Winget.Source' -ErrorAction SilentlyContinue |
+                Remove-AppxPackage -ErrorAction SilentlyContinue
+        } catch { }
+        $null = Invoke-Winget -Exe $Exe -TimeoutSec 180 -Arguments @('source', 'update', '--accept-source-agreements', '--disable-interactivity')
+        $h = Test-WingetHealthy -Exe $Exe
+    }
+    return $h
+}
+
+function Register-DesktopAppInstaller {
+    <# Fixes "installed but not registered for this profile" (common on Win11 after first logon / different admin account). #>
+    Write-Log 'Re-registering App Installer for the current profile...' 'WARN'
+    try {
+        Add-AppxPackage -RegisterByFamilyName -MainPackage 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe' -ErrorAction Stop
+    } catch { Write-Log "RegisterByFamilyName: $($_.Exception.Message)" 'WARN' }
+    try {
+        Get-AppxPackage -AllUsers -Name 'Microsoft.DesktopAppInstaller' -ErrorAction SilentlyContinue | ForEach-Object {
+            $m = Join-Path $_.InstallLocation 'AppxManifest.xml'
+            if (Test-Path $m) { Add-AppxPackage -DisableDevelopmentMode -Register $m -ErrorAction SilentlyContinue }
+        }
+    } catch { }
+    Update-SessionPath
+    Start-Sleep -Seconds 2
+}
+
 # ============================================================================
 # 4. MAIN
 # ============================================================================
@@ -369,10 +474,43 @@ try {
     # ---- Already installed?
     Update-SessionPath
     $wg = Get-WingetPath
-    if (-not $Force -and (Test-WingetWorks $wg)) {
-        $ver = (& $wg --version 2>&1 | Out-String).Trim()
-        Write-Log "winget already installed and working ($ver) at $wg. Use -Force to reinstall." 'OK'
-        $exitCode = 0
+    $needInstall = $true
+    if (-not $Force) {
+        if (Test-WingetWorks $wg) {
+            $h = Test-WingetHealthy -Exe $wg
+            if ($h.Healthy) {
+                Write-Log "winget is installed AND healthy ($($h.Reason)) at $wg. Use -Force to reinstall." 'OK'
+                $exitCode = 0; $needInstall = $false
+            } else {
+                Write-Log "winget is present but NOT healthy: $($h.Reason)" 'WARN'
+                # Tier 1: source/cache repair (skip if the real problem is an outdated version)
+                if ($h.Reason -notmatch 'older than required') {
+                    $h = Repair-WingetSources -Exe $wg
+                    if ($h.Healthy) { Write-Log 'Repaired by source reset.' 'OK'; $exitCode = 0; $needInstall = $false }
+                }
+                # Tier 2: re-register the package for this profile
+                if ($needInstall -and $h.Reason -notmatch 'older than required') {
+                    Register-DesktopAppInstaller
+                    $wg = Get-WingetPath
+                    $h  = Repair-WingetSources -Exe $wg
+                    if ($h.Healthy) { Write-Log 'Repaired by re-registration.' 'OK'; $exitCode = 0; $needInstall = $false }
+                }
+                # Tier 3 (falls through): update / reinstall latest App Installer below
+                if ($needInstall) { Write-Log 'Repair not enough - installing latest App Installer over it.' 'WARN' }
+            }
+        } else {
+            Write-Log 'winget.exe not runnable - trying profile re-registration first.' 'WARN'
+            Register-DesktopAppInstaller
+            $wg = Get-WingetPath
+            if (Test-WingetWorks $wg) {
+                $h = Repair-WingetSources -Exe $wg
+                if ($h.Healthy) { $exitCode = 0; $needInstall = $false }
+            }
+        }
+    }
+
+    if (-not $needInstall) {
+        Write-Log 'No (re)install required.' 'OK'
     }
     else {
         # ---- Connectivity test
@@ -430,9 +568,18 @@ try {
         }
 
         if (Test-WingetWorks $wg) {
-            $ver = (& $wg --version 2>&1 | Out-String).Trim()
-            Write-Log "winget installed successfully: $ver ($wg)" 'OK'
-            $exitCode = 0
+            $h = Test-WingetHealthy -Exe $wg
+            if (-not $h.Healthy) {
+                Write-Log "Installed but not healthy yet: $($h.Reason) - repairing sources." 'WARN'
+                $h = Repair-WingetSources -Exe $wg
+            }
+            if ($h.Healthy) {
+                Write-Log "winget installed and verified ($($h.Reason)) at $wg" 'OK'
+                $exitCode = 0
+            } else {
+                Write-Log "winget runs but cannot reach its sources: $($h.Reason). Check proxy/firewall/date-time." 'ERROR'
+                $exitCode = 1
+            }
         } else {
             Write-Log 'winget could not be verified after all methods. See log for details.' 'ERROR'
             $exitCode = 1
