@@ -47,19 +47,19 @@
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/rarreg.ps1",
     "Type": "ps1"
   },
-  "2": {
+  "1": {
     "Name": "BatteryInfoView",
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/BatteryInfoView.exe",
     "Type": "exe",
     "Sha256": "cadd8c7dbf3a52880128352e6a1c2ea875df847582240e3f40a15fdd18a7cdfd"
   },
-  "3": {
+  "2": {
     "Name": "lusrmgr",
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/lusrmgr.exe",
     "Type": "exe",
     "Sha256": "976d1b08533bd9b2352f631a6c5ff074e675457e773e4d4c185f28308df26b79"
   },
-  "4": {
+  "3": {
     "Name": "MemTest64",
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/MemTest64.exe",
     "Type": "exe",
