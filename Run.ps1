@@ -4,7 +4,7 @@
 # Loads a tool list (tools.json), downloads the chosen tool, VERIFIES it, then launches it.
 #
 #   Integrity : entries with "Sha256" are hash-checked; a mismatch aborts and deletes the file.
-#               Entries without a hash always ask for confirmation first.
+#               Entries without a hash run unverified (set $ConfirmUnpinned = $true to be asked first).
 #   Pinning   : set $Ref to a commit SHA (not 'main') so a later push can't change what runs.
 #   Extras    : optional tools.local.json (same format as tools.json) is merged in. It is never
 #               uploaded anywhere - see $LocalToolFiles below for where it is looked up.
@@ -23,6 +23,10 @@ $LocalToolFiles = @(
     (Join-Path (Get-Location).Path 'tools.local.json'),
     (Join-Path $env:ProgramData 'GarryTools\tools.local.json')
 ) | Where-Object { $_ }
+
+# Entries WITHOUT a Sha256 run immediately when this is $false (hash-pinned entries are always verified).
+# Set to $true to get a y/N prompt before unpinned entries run.
+$ConfirmUnpinned = $false
 
 $AllowedTypes  = @('exe', 'ps1', 'cmd')
 $ReservedKeys  = @('0', '9')            # Exit / System Information
@@ -123,9 +127,8 @@ function Download-And-Run($tool) {
             }
             Write-Host "🔒 SHA-256 verified." -ForegroundColor Green
         } else {
-            Write-Host "⚠ No SHA-256 pinned for '$name'. Source: $url" -ForegroundColor Yellow
-            Write-Host "   Downloaded file SHA-256: $actual" -ForegroundColor DarkGray
-            if (-not (Confirm-Run "Run it anyway? (y/N)")) {
+            Write-Host "⚠ No SHA-256 pinned for '$name' - not verified. SHA-256 of download: $actual" -ForegroundColor Yellow
+            if ($ConfirmUnpinned -and -not (Confirm-Run "Run it anyway? (y/N)")) {
                 Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
                 Write-Host 'Cancelled.' -ForegroundColor Yellow
                 return
@@ -146,11 +149,13 @@ function Download-And-Run($tool) {
 }
 
 # ---------------------------
-# System Info Popup
+# System Info window (with copy buttons)
 # ---------------------------
 function Show-SystemInfo {
     try {
-        Add-Type -AssemblyName PresentationFramework
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        try { [System.Windows.Forms.Application]::EnableVisualStyles() } catch { }
 
         $os    = Get-CimInstance Win32_OperatingSystem
         $cs    = Get-CimInstance Win32_ComputerSystem
@@ -162,24 +167,81 @@ function Show-SystemInfo {
             (Get-PhysicalDisk | ForEach-Object { "$($_.FriendlyName) ($([math]::Round($_.Size/1GB)) GB)" }) -join ', '
         } catch { 'n/a' }
 
-        $info = @"
-💻 SYSTEM INFORMATION
-────────────────────────────
-Computer Name: $env:COMPUTERNAME
-Model: $($cs.Model)
-Serial Number: $($bios.SerialNumber)
-Motherboard: $($board.Manufacturer) - $($board.Product)
-CPU: $($cpu.Name)
-RAM: $([math]::Round($cs.TotalPhysicalMemory / 1GB)) GB
-Storage: $disks
-GPU: $gpu
-OS: $($os.Caption)
-Version: $($os.Version)
-Architecture: $env:PROCESSOR_ARCHITECTURE
-"@
-        [System.Windows.MessageBox]::Show($info, 'System Information', 'OK', 'Information') | Out-Null
+        $serial = ([string]$bios.SerialNumber).Trim()
+
+        $lines = @(
+            "Computer Name : $env:COMPUTERNAME"
+            "Model         : $($cs.Model)"
+            "Serial Number : $serial"
+            "Motherboard   : $($board.Manufacturer) - $($board.Product)"
+            "CPU           : $($cpu.Name)"
+            "RAM           : $([math]::Round($cs.TotalPhysicalMemory / 1GB)) GB"
+            "Storage       : $disks"
+            "GPU           : $gpu"
+            "OS            : $($os.Caption)"
+            "Version       : $($os.Version)"
+            "Architecture  : $env:PROCESSOR_ARCHITECTURE"
+        )
+        $infoText = $lines -join "`r`n"
+
+        $form = New-Object System.Windows.Forms.Form
+        $form.Text            = 'System Information'
+        $form.StartPosition   = 'CenterScreen'
+        $form.FormBorderStyle = 'FixedDialog'
+        $form.MaximizeBox     = $false
+        $form.MinimizeBox     = $false
+        $form.TopMost         = $true
+        $form.ClientSize      = New-Object System.Drawing.Size(560, 330)
+
+        $box = New-Object System.Windows.Forms.TextBox
+        $box.Multiline   = $true
+        $box.ReadOnly    = $true
+        $box.WordWrap    = $true
+        $box.ScrollBars  = 'Vertical'
+        $box.Font        = New-Object System.Drawing.Font('Consolas', 10)
+        $box.Location    = New-Object System.Drawing.Point(12, 12)
+        $box.Size        = New-Object System.Drawing.Size(536, 260)
+        $box.Text        = $infoText
+        $box.SelectionStart = 0
+        $box.SelectionLength = 0
+        $form.Controls.Add($box)
+
+        $btnSerial = New-Object System.Windows.Forms.Button
+        $btnSerial.Text     = 'Copy Serial'
+        $btnSerial.Location = New-Object System.Drawing.Point(12, 285)
+        $btnSerial.Size     = New-Object System.Drawing.Size(120, 32)
+        $btnSerial.Enabled  = [bool]$serial
+        $form.Controls.Add($btnSerial)
+
+        $btnAll = New-Object System.Windows.Forms.Button
+        $btnAll.Text     = 'Copy All'
+        $btnAll.Location = New-Object System.Drawing.Point(142, 285)
+        $btnAll.Size     = New-Object System.Drawing.Size(120, 32)
+        $form.Controls.Add($btnAll)
+
+        $btnClose = New-Object System.Windows.Forms.Button
+        $btnClose.Text     = 'Close'
+        $btnClose.Location = New-Object System.Drawing.Point(428, 285)
+        $btnClose.Size     = New-Object System.Drawing.Size(120, 32)
+        $form.Controls.Add($btnClose)
+        $form.CancelButton = $btnClose
+
+        $btnSerial.Add_Click({
+            try   { Set-Clipboard -Value $serial; $btnSerial.Text = 'Copied!' }
+            catch { $btnSerial.Text = 'Copy failed' }
+        }.GetNewClosure())
+
+        $btnAll.Add_Click({
+            try   { Set-Clipboard -Value $infoText; $btnAll.Text = 'Copied!' }
+            catch { $btnAll.Text = 'Copy failed' }
+        }.GetNewClosure())
+
+        $btnClose.Add_Click({ $form.Close() }.GetNewClosure())
+
+        [void]$form.ShowDialog()
+        $form.Dispose()
     } catch {
-        Write-Host "❌ Could not read system info: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "❌ Could not show system info: $($_.Exception.Message)" -ForegroundColor Red
     }
 }
 
@@ -215,7 +277,7 @@ function Show-Menu($tools) {
     Write-Host '[9] System Information'
     Write-Host '[0] Exit'
     Write-Host ''
-    Write-Host '* = no pinned hash, will ask before running' -ForegroundColor DarkGray
+    Write-Host '* = no pinned hash (runs without integrity check)' -ForegroundColor DarkGray
     Write-Host ''
 }
 
