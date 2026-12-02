@@ -52,7 +52,7 @@ function ConvertTo-ToolTable {
     foreach ($p in $Json.PSObject.Properties) {
         $key = $p.Name.Trim().ToUpper()
         if ($ReservedKeys -contains $key) {
-            Write-Host "⚠ $Origin: key '$key' is reserved - skipped." -ForegroundColor Yellow
+            Write-Host "⚠ ${Origin}: key '$key' is reserved - skipped." -ForegroundColor Yellow
             continue
         }
         $t[$key] = $p.Value
