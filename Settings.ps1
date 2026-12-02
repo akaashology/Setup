@@ -32,7 +32,8 @@ param(
     [switch]$TaskbarCombine,
     [switch]$List,
     [switch]$NoElevate,
-    [switch]$NoRestartExplorer
+    [switch]$NoRestartExplorer,
+    [switch]$ConfirmEncryption      # skip the "type YES" prompt before BitLocker is turned off
 )
 
 # ================================= CONFIG ==================================
@@ -46,13 +47,13 @@ $Config = @{
     HideQuickAccessHistory  = @{ Enabled = $true }
     TimeZone                = @{ Enabled = $true;  Value = 'India Standard Time' }
     TimeFormat12h           = @{ Enabled = $true }
-    DisableEncryption       = @{ Enabled = $true }
+    DisableEncryption       = @{ Enabled = $false }  # OFF by default: decrypts every BitLocker volume. Turn on deliberately.
     EndTask                 = @{ Enabled = $true }   # Windows 11 only
     LongPaths               = @{ Enabled = $true }   # Windows 11 only (by request; also works on Win10 1607+)
     BatteryPercent          = @{ Enabled = $true }   # Windows 11 only, needs 23H2 or newer to have any effect
     SmartAppControl         = @{ Enabled = $true }   # only works while SAC is still in Evaluation mode - see the function
     TaskbarCombine          = @{ Enabled = $true;  Mode = 'Full' }   # Mode: Always | Full | Never
-    RemoteExtras            = @{ Enabled = $false; Url = 'https://github.com/BlueStreak79/Setup/raw/refs/heads/main/Settings.ps1' }
+    RemoteExtras            = @{ Enabled = $false; Url = 'https://github.com/BlueStreak79/Setup/raw/refs/heads/main/Settings.ps1' }   # runs remote code - asks for confirmation unless Enabled
 }
 # ============================================================================
 
@@ -155,7 +156,8 @@ function Set-SystemTimeZone {
     param([Parameter(Mandatory)][string]$Id)
     try {
         & tzutil.exe /s "$Id"
-        Write-Log "Time zone set to $Id" 'OK'
+        if ($LASTEXITCODE -eq 0) { Write-Log "Time zone set to $Id" 'OK' }
+        else { Write-Log "tzutil rejected time zone '$Id' (exit $LASTEXITCODE). List valid IDs with: tzutil /l" 'ERROR' }
     } catch {
         Write-Log "Could not set time zone '$Id': $($_.Exception.Message)" 'ERROR'
     }
@@ -175,6 +177,12 @@ function Disable-ActiveEncryption {
        drive can be fully/partly encrypted with protection suspended, and the old check missed that.
        Decryption runs in the background after this starts - it is not instant. #>
     if (-not (Test-IsAdmin)) { Write-Log 'Administrator rights required to change encryption.' 'ERROR'; return }
+    if (-not $ConfirmEncryption) {
+        Write-Host 'This will start DECRYPTING every encrypted volume on this PC.' -ForegroundColor Yellow
+        $answer = ''
+        try { $answer = Read-Host 'Type YES to continue (or run with -ConfirmEncryption)' } catch { }
+        if ($answer -cne 'YES') { Write-Log 'Encryption left unchanged (not confirmed).' 'WARN'; return }
+    }
     $touched = 0
     $failed  = @()
     try {
@@ -236,28 +244,33 @@ function Enable-BatteryPercentage {
 }
 
 function Disable-SmartAppControl {
-    <# Smart App Control has three states: Off (0), On/enforced (1), Evaluation (2). Microsoft only
-       allows turning it off via this registry value while it is still in Evaluation - once it has
-       switched itself to On, the setting locks and the ONLY way back is a clean reinstall of Windows.
-       This function does the registry flip when that is still possible and tells you plainly when
-       it is not, rather than silently doing nothing and claiming success. #>
+    <# Smart App Control states: Off (0), On/enforced (1), Evaluation (2).
+       This flips the policy value to 0 and then READS IT BACK, so the log reflects what actually happened
+       instead of assuming success. A restart is needed for it to take effect.
+       Heads-up: Microsoft's documentation says that once SAC is off it generally cannot be turned back on
+       without resetting/reinstalling Windows - treat this as a one-way switch. Behaviour may differ on
+       newer builds, so verify in Windows Security > App & browser control > Smart App Control. #>
     if (-not (Test-IsAdmin)) { Write-Log 'Administrator rights required.' 'ERROR'; return }
     $path = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
     $name = 'VerifiedAndReputablePolicyState'
     $current = (Get-ItemProperty -Path $path -Name $name -ErrorAction SilentlyContinue).$name
 
-    switch ($current) {
-        $null { Write-Log 'Smart App Control policy key not found - not present on this system/edition.' 'OK' }
-        0     { Write-Log 'Smart App Control is already off.' 'OK' }
-        2     {
-            Set-RegValue $path $name 0
-            Write-Log 'Smart App Control turned off (it was in Evaluation mode). A restart is required.' 'OK'
-        }
-        1     {
-            Write-Log 'Smart App Control is ON (enforced) and CANNOT be turned off from here - Microsoft only allows' 'ERROR'
-            Write-Log 'this while it is in Evaluation mode. Once enforced, the only way back is a clean install of Windows.' 'ERROR'
-        }
-        default { Write-Log "Unrecognized Smart App Control state ($current)." 'WARN' }
+    if ($null -eq $current) { Write-Log 'Smart App Control policy key not found - not present on this system/edition.' 'OK'; return }
+    if ($current -eq 0)     { Write-Log 'Smart App Control is already off.' 'OK'; return }
+    if ($current -ne 1 -and $current -ne 2) { Write-Log "Unrecognized Smart App Control state ($current) - leaving it alone." 'WARN'; return }
+
+    $label = if ($current -eq 2) { 'Evaluation' } else { 'On (enforced)' }
+    try {
+        Set-RegValue $path $name 0
+    } catch {
+        Write-Log "Could not write the Smart App Control policy ($label): $($_.Exception.Message)" 'ERROR'
+        return
+    }
+    $after = (Get-ItemProperty -Path $path -Name $name -ErrorAction SilentlyContinue).$name
+    if ($after -eq 0) {
+        Write-Log "Smart App Control was $label - policy set to Off. Restart required; it generally cannot be re-enabled without a Windows reset." 'OK'
+    } else {
+        Write-Log "Smart App Control was $label and the value did not change (now: $after). Turn it off in Windows Security instead." 'ERROR'
     }
 }
 
@@ -276,6 +289,13 @@ function Invoke-RemoteSettingsJob {
     <# Runs another script straight from a URL, as a background job, with -All so it never
        hits an interactive prompt (a job has no console - Read-Host there just breaks). #>
     param([Parameter(Mandatory)][string]$Url)
+    if ($Url -notmatch '^https://') { Write-Log 'Remote URL must be https - refusing.' 'ERROR'; return }
+    if (-not $Config.RemoteExtras.Enabled) {
+        Write-Host "This will download and RUN code from: $Url" -ForegroundColor Yellow
+        $answer = ''
+        try { $answer = Read-Host 'Type YES to continue' } catch { }
+        if ($answer -cne 'YES') { Write-Log 'Remote job cancelled.' 'WARN'; return }
+    }
     Write-Log "Starting remote job: $Url"
     $job = Start-Job -ScriptBlock {
         param($u)
@@ -361,6 +381,22 @@ if (-not $NoElevate -and -not (Test-IsAdmin)) {
     }
     if (Invoke-SelfElevate -ArgList $pass) { return }
 }
+
+function Test-DifferentProfileWarning {
+    <# Per-user (HKCU) tweaks land in the profile of whoever is running this elevated process.
+       If a standard user approved UAC with an admin account's credentials, that is the admin's profile,
+       not the signed-in user's. #>
+    try {
+        $ex = Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" -ErrorAction Stop | Select-Object -First 1
+        if ($ex) {
+            $o = Invoke-CimMethod -InputObject $ex -MethodName GetOwner -ErrorAction Stop
+            if ($o.User -and ($o.User -ine $env:USERNAME)) {
+                Write-Log ("Running as '{0}' but the desktop belongs to '{1}'. Per-user settings (theme, taskbar, Explorer, clock) will apply to '{0}', not '{1}'." -f $env:USERNAME, $o.User) 'WARN'
+            }
+        }
+    } catch { }
+}
+Test-DifferentProfileWarning
 
 $explicitSwitches = @('Theme', 'DesktopIcons', 'TaskbarSearchIcon', 'ExplorerThisPC', 'HideQuickAccessHistory',
                        'TimeZone', 'TimeFormat12h', 'DisableEncryption', 'EndTask', 'LongPaths', 'BatteryPercent',

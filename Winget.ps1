@@ -58,6 +58,7 @@ if (-not $isAdmin -or $PSVersionTable.PSEdition -eq 'Core') {
     if ($Force)            { $argList += '-Force' }
     if ($SkipSourceUpdate) { $argList += '-SkipSourceUpdate' }
     if ($WorkDir)          { $argList += @('-WorkDir', "`"$WorkDir`"") }
+    if ($MinVersion)       { $argList += @('-MinVersion', "$MinVersion") }
 
     $sp = @{
         FilePath     = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -312,8 +313,11 @@ function Get-Dependencies {
 function Install-ViaPSGalleryModule {
     <# Last-resort fallback: Microsoft.WinGet.Client + Repair-WinGetPackageManager #>
     Write-Log 'Trying PowerShell Gallery fallback (Microsoft.WinGet.Client)...' 'WARN'
+    $prevPolicy = $null
     try {
         Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope AllUsers -ErrorAction Stop | Out-Null
+        # Remember the original policy so we can put it back afterwards (don't leave PSGallery trusted).
+        try { $prevPolicy = (Get-PSRepository -Name PSGallery -ErrorAction Stop).InstallationPolicy } catch { }
         try { Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction SilentlyContinue } catch { }
         Install-Module -Name Microsoft.WinGet.Client -Force -Repository PSGallery -Scope AllUsers -AllowClobber -ErrorAction Stop
         Import-Module Microsoft.WinGet.Client -Force -ErrorAction Stop
@@ -323,6 +327,10 @@ function Install-ViaPSGalleryModule {
     } catch {
         Write-Log "PSGallery fallback failed: $($_.Exception.Message)" 'WARN'
         return $false
+    } finally {
+        if ($prevPolicy -and $prevPolicy -ne 'Trusted') {
+            try { Set-PSRepository -Name PSGallery -InstallationPolicy $prevPolicy -ErrorAction SilentlyContinue } catch { }
+        }
     }
 }
 

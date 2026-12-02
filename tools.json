@@ -2,74 +2,53 @@
   "A": {
     "Name": "Winget",
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/Winget.ps1",
-    "Type": "ps1"
+    "Type": "ps1",
+    "Sha256": "49137dd2a53aab16b3311857d7defb58c731b0f460d4f4a152e2d35f2b2a8e50"
   },
-  
-   "B": {
+  "B": {
     "Name": "WingetApps",
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/Garry.ps1",
-    "Type": "ps1"
+    "Type": "ps1",
+    "Sha256": "c371f4a4bff90317f50a5519af595430ac099e60e681208d2a6eb8e68054171b"
   },
-  
   "C": {
     "Name": "Christitus",
     "Url": "https://christitus.com/win",
     "Type": "ps1"
   },
-  
   "D": {
     "Name": "Debloat",
     "Url": "https://raw.githubusercontent.com/Sycnex/Windows10Debloater/master/Windows10DebloaterGUI.ps1",
     "Type": "ps1"
   },
-  
-  "E": {
-    "Name": "MassGrave",
-    "Url": "https://github.com/massgravel/Microsoft-Activation-Scripts/raw/refs/heads/master/MAS/All-In-One-Version-KL/MAS_AIO.cmd",
-    "Type": "cmd"
-  },
-  
-  "F": {
-    "Name": "MSGANG",
-    "Url": "https://install.msgang.com/",
-    "Type": "ps1"
-  },
-
-  "G": {
-    "Name": "MS-Office",
-    "Url": "https://bit.ly/get-mso",
-    "Type": "ps1"
-  },
-
   "H": {
     "Name": "Settings",
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/Settings.ps1",
-    "Type": "ps1"
+    "Type": "ps1",
+    "Sha256": "7415fedb395314acfb2cb7af6b151cc832b3f5132756e3e7bc47bc475ec11f9c"
   },
-
-  "I": {
-    "Name": "WinrarReg",
-    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/rarreg.ps1",
-    "Type": "ps1"
-  },
-  
   "1": {
     "Name": "AquaKeyTest",
-    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/AquaKeyTest.exe"
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/AquaKeyTest.exe",
+    "Type": "exe",
+    "Sha256": "18fb0569c364d39564d14242769896407e80be8588260ed6e955026298077acd"
   },
-  
   "2": {
     "Name": "BatteryInfoView",
-    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/BatteryInfoView.exe"
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/BatteryInfoView.exe",
+    "Type": "exe",
+    "Sha256": "cadd8c7dbf3a52880128352e6a1c2ea875df847582240e3f40a15fdd18a7cdfd"
   },
-  
   "3": {
     "Name": "lusrmgr",
-    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/lusrmgr.exe"
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/lusrmgr.exe",
+    "Type": "exe",
+    "Sha256": "976d1b08533bd9b2352f631a6c5ff074e675457e773e4d4c185f28308df26b79"
   },
-  
   "4": {
     "Name": "MemTest64",
-    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/MemTest64.exe"
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/MemTest64.exe",
+    "Type": "exe",
+    "Sha256": "e0e3e405f90a44fedef0ccc0b428c65e753d39df7963c3c23fe3ae77d36971f9"
   }
 }

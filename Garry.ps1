@@ -20,7 +20,9 @@
 param(
     [switch]$NoElevate,
     [int]$Retries = 3,
-    [int]$InstallTimeoutSec = 1200
+    [int]$InstallTimeoutSec = 1200,
+    # Where to fetch the winget installer from if winget is broken and no local copy sits next to this script.
+    [string]$WingetInstallerUrl = 'https://github.com/akaashology/Setup/raw/refs/heads/main/Winget.ps1'
 )
 
 # ---------------------------------------------------------------- app list
@@ -169,19 +171,34 @@ function Confirm-Winget {
         if (Repair-Sources $wg) { return $wg }
     }
 
-    # Last resort: run the companion installer (same folder)
-    $installer = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'Install-Winget.ps1' } else { $null }
+    # Last resort: run the winget installer - a copy next to this script if there is one,
+    # otherwise download it (Run.ps1 saves this script on its own in %TEMP%, so there is no sibling file).
+    $installer = $null
+    if ($PSScriptRoot) {
+        foreach ($n in 'Winget.ps1', 'Install-Winget.ps1') {
+            $c = Join-Path $PSScriptRoot $n
+            if (Test-Path $c) { $installer = $c; break }
+        }
+    }
+    if (-not $installer -and $WingetInstallerUrl -match '^https://') {
+        try {
+            $dl = Join-Path $env:TEMP 'Winget-Installer.ps1'
+            Write-Log "Downloading winget installer: $WingetInstallerUrl" 'WARN'
+            Invoke-WebRequest -Uri $WingetInstallerUrl -OutFile $dl -UseBasicParsing -ErrorAction Stop
+            if ((Get-Item $dl).Length -gt 1000) { $installer = $dl }
+        } catch { Write-Log "Could not download winget installer: $($_.Exception.Message)" 'ERROR' }
+    }
     if ($installer -and (Test-Path $installer)) {
-        Write-Log 'Running Install-Winget.ps1 -Force to repair/update winget...' 'WARN'
+        Write-Log "Running $(Split-Path $installer -Leaf) -Force to repair/update winget..." 'WARN'
         $p = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" `
                 -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$installer`"", '-Force') `
                 -Wait -PassThru -NoNewWindow
-        Write-Log "Install-Winget.ps1 exit code: $($p.ExitCode)"
+        Write-Log "Winget installer exit code: $($p.ExitCode)"
         Update-SessionPath
         $wg = Get-WingetPath
         if (Test-WingetReady $wg) { return $wg }
     } else {
-        Write-Log 'Install-Winget.ps1 not found next to this script - cannot auto-repair further.' 'ERROR'
+        Write-Log 'No winget installer available (not next to this script, download failed) - cannot auto-repair further.' 'ERROR'
     }
     return $null
 }
