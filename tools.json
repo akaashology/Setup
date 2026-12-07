@@ -42,6 +42,11 @@
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/rarreg.ps1",
     "Type": "ps1"
   },
+  "L": {
+    "Name": "Microsoft Office",
+    "Url": "https://github.com/akaashology/Microsoft-Office/raw/refs/heads/main/Run.ps1",
+    "Type": "ps1"
+  },
   "1": {
     "Name": "BatteryInfoView",
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/BatteryInfoView.exe",
