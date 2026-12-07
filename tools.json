@@ -44,7 +44,7 @@
   },
   "L": {
     "Name": "Microsoft Office",
-    "Url": "https://github.com/akaashology/Microsoft-Office/raw/refs/heads/main/Run.ps1",
+    "Url": "https://raw.githubusercontent.com/akaashology/Microsoft-Office/refs/heads/main/Run.ps1",
     "Type": "ps1"
   },
   "1": {
