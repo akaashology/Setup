@@ -1,72 +1,68 @@
-﻿{
-    "A":  {
-              "Name":  "Winget",
-              "Url":  "https://github.com/akaashology/Setup/raw/refs/heads/main/Winget.ps1",
-              "Type":  "ps1",
-              "Sha256":  "49137dd2a53aab16b3311857d7defb58c731b0f460d4f4a152e2d35f2b2a8e50"
-          },
-    "B":  {
-              "Name":  "WingetApps",
-              "Url":  "https://github.com/akaashology/Setup/raw/refs/heads/main/Garry.ps1",
-              "Type":  "ps1",
-              "Sha256":  "c371f4a4bff90317f50a5519af595430ac099e60e681208d2a6eb8e68054171b"
-          },
-    "C":  {
-              "Name":  "Christitus",
-              "Url":  "https://christitus.com/win",
-              "Type":  "ps1"
-          },
-    "D":  {
-              "Name":  "Debloat",
-              "Url":  "https://raw.githubusercontent.com/Sycnex/Windows10Debloater/master/Windows10DebloaterGUI.ps1",
-              "Type":  "ps1"
-          },
-    "H":  {
-              "Name":  "Settings",
-              "Url":  "https://github.com/akaashology/Setup/raw/refs/heads/main/Settings.ps1",
-              "Type":  "ps1",
-              "Sha256":  "7415fedb395314acfb2cb7af6b151cc832b3f5132756e3e7bc47bc475ec11f9c"
-          },
-    "I":  {
-              "Name":  "MassGrave",
-              "Url":  "https://get.activated.win",
-              "Type":  "ps1",
-              "Sha256":  "7415fedb395314acfb2cb7af6b151cc832b3f5132756e3e7bc47bc475ec11f9c"
-          },
-    "J":  {
-              "Name":  "MS-GANG",
-              "Url":  "https://office.msgang.com",
-              "Type":  "ps1",
-              "Sha256":  "7415fedb395314acfb2cb7af6b151cc832b3f5132756e3e7bc47bc475ec11f9c"
-          },
-    "K":  {
-              "Name":  "WinRAR-Reg",
-              "Url":  "https://github.com/akaashology/Setup/raw/refs/heads/main/rarreg.ps1",
-              "Type":  "ps1",
-              "Sha256":  "68827b01e2d4029e627cfa155c545270c19d1628b9fb11d202d88a915c90094b"
-          },
-    "L":  {
-              "Name":  "Microsoft Office",
-              "Url":  "https://raw.githubusercontent.com/akaashology/Microsoft-Office/refs/heads/main/Run.ps1",
-              "Type":  "ps1",
-              "Sha256":  "4b21957af88e84032795a4666a9232d9ce1c40861108dc21c78560dfa100ccc7"
-          },
-    "1":  {
-              "Name":  "BatteryInfoView",
-              "Url":  "https://github.com/akaashology/Setup/raw/refs/heads/main/BatteryInfoView.exe",
-              "Type":  "exe",
-              "Sha256":  "cadd8c7dbf3a52880128352e6a1c2ea875df847582240e3f40a15fdd18a7cdfd"
-          },
-    "2":  {
-              "Name":  "lusrmgr",
-              "Url":  "https://github.com/akaashology/Setup/raw/refs/heads/main/lusrmgr.exe",
-              "Type":  "exe",
-              "Sha256":  "976d1b08533bd9b2352f631a6c5ff074e675457e773e4d4c185f28308df26b79"
-          },
-    "3":  {
-              "Name":  "MemTest64",
-              "Url":  "https://github.com/akaashology/Setup/raw/refs/heads/main/MemTest64.exe",
-              "Type":  "exe",
-              "Sha256":  "e0e3e405f90a44fedef0ccc0b428c65e753d39df7963c3c23fe3ae77d36971f9"
-          }
+{
+  "A": {
+    "Name": "Winget",
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/Winget.ps1",
+    "Type": "ps1",
+    "Sha256": "49137dd2a53aab16b3311857d7defb58c731b0f460d4f4a152e2d35f2b2a8e50"
+  },
+  "B": {
+    "Name": "WingetApps",
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/Garry.ps1",
+    "Type": "ps1",
+    "Sha256": "c371f4a4bff90317f50a5519af595430ac099e60e681208d2a6eb8e68054171b"
+  },
+  "C": {
+    "Name": "Christitus",
+    "Url": "https://christitus.com/win",
+    "Type": "ps1"
+  },
+  "D": {
+    "Name": "Debloat",
+    "Url": "https://raw.githubusercontent.com/Sycnex/Windows10Debloater/master/Windows10DebloaterGUI.ps1",
+    "Type": "ps1"
+  },
+  "H": {
+    "Name": "Settings",
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/Settings.ps1",
+    "Type": "ps1",
+    "Sha256": "7415fedb395314acfb2cb7af6b151cc832b3f5132756e3e7bc47bc475ec11f9c"
+  },
+ "I": {
+    "Name": "MassGrave",
+    "Url": "https://get.activated.win",
+    "Type": "ps1"
+  },
+  "J": {
+    "Name": "MS-GANG",
+    "Url": "https://office.msgang.com",
+    "Type": "ps1"
+  },
+  "K": {
+    "Name": "WinRAR-Reg",
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/rarreg.ps1",
+    "Type": "ps1"
+  },
+  "L": {
+    "Name": "Microsoft Office",
+    "Url": "https://raw.githubusercontent.com/akaashology/Microsoft-Office/refs/heads/main/Run.ps1",
+    "Type": "ps1"
+  },
+  "1": {
+    "Name": "BatteryInfoView",
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/BatteryInfoView.exe",
+    "Type": "exe",
+    "Sha256": "cadd8c7dbf3a52880128352e6a1c2ea875df847582240e3f40a15fdd18a7cdfd"
+  },
+  "2": {
+    "Name": "lusrmgr",
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/lusrmgr.exe",
+    "Type": "exe",
+    "Sha256": "976d1b08533bd9b2352f631a6c5ff074e675457e773e4d4c185f28308df26b79"
+  },
+  "3": {
+    "Name": "MemTest64",
+    "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/MemTest64.exe",
+    "Type": "exe",
+    "Sha256": "e0e3e405f90a44fedef0ccc0b428c65e753d39df7963c3c23fe3ae77d36971f9"
+  }
 }
