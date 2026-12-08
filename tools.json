@@ -33,19 +33,15 @@
     "Type": "ps1"
   },
   "J": {
-    "Name": "MS-GANG",
-    "Url": "https://office.msgang.com",
-    "Type": "ps1"
-  },
-  "K": {
     "Name": "WinRAR-Reg",
     "Url": "https://github.com/akaashology/Setup/raw/refs/heads/main/rarreg.ps1",
     "Type": "ps1"
   },
-  "L": {
+  "K": {
     "Name": "Microsoft Office",
     "Url": "https://raw.githubusercontent.com/akaashology/Microsoft-Office/refs/heads/main/Run.ps1",
     "Type": "ps1"
+    "Sha256":  "4b21957af88e84032795a4666a9232d9ce1c40861108dc21c78560dfa100ccc7"
   },
   "1": {
     "Name": "BatteryInfoView",
